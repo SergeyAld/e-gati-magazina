@@ -1,3 +1,4 @@
+import { photo } from "./catalog";
 import React, { useEffect, useState } from "react";
 import { api, Address, fields, money } from "./ui";
 export default function Checkout({
@@ -53,7 +54,7 @@ export default function Checkout({
           } : v).filter((v: any) => v.q));
         }
         if (!p) return <button key={i} onClick={() => change(0)}>{t("Премахни липсващ продукт", "Remove unavailable product")}</button>;
-        return <div className="line" key={i}><img src={"/" + p.image + ".webp"} alt="" /><span>{p.brand} {p.model} · {x.variant}</span>{!step && <button onClick={() => change(x.q - 1)}>−</button>}{x.q}{!step && <><button disabled={x.q >= p.stock} onClick={() => change(x.q + 1)}>+</button><button aria-label="Remove" onClick={() => change(0)}>×</button></>}<b>{money(p.price * x.q)}</b></div>;
+        return <div className="line" key={i}><img src={photo(p)} alt="" /><span>{p.brand} {p.model} · {x.variant}</span>{!step && <button onClick={() => change(x.q - 1)}>−</button>}{x.q}{!step && <><button disabled={x.q >= p.stock} onClick={() => change(x.q + 1)}>+</button><button aria-label="Remove" onClick={() => change(0)}>×</button></>}<b>{money(p.price * x.q)}</b></div>;
       })}
 {d.staticOnly ? <p>{t("Само преглед на количката", "Cart preview only")}</p> : <>
 {!step && <form className="row" onSubmit={e => {

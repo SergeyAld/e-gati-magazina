@@ -53,3 +53,15 @@ gh repo view --json visibility,url
 ```
 
 Confirm the intended owner during authentication. See [PROJECT_STATUS.md](PROJECT_STATUS.md) before considering deployment.
+## Cloudflare Pages deployment
+
+Use the repository root with Node 24, production branch main, build command `npm run build` and output directory `dist`. Deploy through Pages Git integration so the root functions/api.ts file is included. Vite preview alone is a static catalog.
+
+1. Create a dedicated empty D1 database for the store. In the egatimagazina Pages project, add a production D1 binding named `DB` pointing to it. The first request creates tables and sample products. The local shop.db database stays local.
+2. In production Variables and Secrets set `ADMIN_EMAIL` to the owner's email and add `ADMIN_PASSWORD` as an encrypted secret. Use a unique random password of 16 to 128 characters with no surrounding whitespace. Never use VITE_ for these settings. Keep production credentials and data out of preview builds.
+3. Deploy or redeploy main. Open https://egatimagazina.pages.dev/#account and sign in directly with the owner credentials. Registration creates customer accounts only. Open Admin, then Products or Orders. The Orders tab updates every 30 seconds while visible. Use Refresh to check immediately.
+4. Use a separate browser profile with fictional data to test checkout. Check the order in Admin and change the status. No payment, shipment or email is sent. The site remains a demo.
+
+The Pages client detects *.pages.dev. For a custom domain, add the host to the connected check in main.tsx. Without a DB binding the catalog falls back to sample data. The local Node server still uses its own SQLite database and the local admin setup described above.
+
+Run `npm run build`, `npm test`, `node test-pages.mjs` and `node test-static.mjs --memory`. The Pages tests use a SQLite adapter and do not verify a live Cloudflare deployment.

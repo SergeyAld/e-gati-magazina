@@ -620,3 +620,21 @@ footer input {
 .detail [aria-pressed=true]{border:2px solid var(--purple);border-radius:8px}
 @media(min-width:1111px){.hero{background-size:70% auto}}
 @media(max-width:480px){.hero{background-position:61% center}.copy p{max-width:145px}}
+.logo img {width:clamp(112px,14vw,178px);display:block;border-radius:6px}
+footer .logo {background:white;border-radius:8px;padding:4px}
+.low {display:block;color:#b8380a;font-size:13px;font-weight:800;margin:6px 0}
+.department {display:grid;grid-template-columns:215px minmax(0,1fr);gap:22px}
+.department aside {background:white;padding:16px;border-radius:16px;align-self:start}
+.department aside h3 {margin:0 0 12px}
+.department aside button {display:flex;justify-content:space-between;width:100%;padding:11px;border-radius:9px}
+.department aside span {font-size:12px}
+.department .grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+.department aside [aria-pressed=true],.panel .tabs button[aria-pressed=true] {color:white;background:var(--purple)}
+.edit summary {display:flex;gap:12px;align-items:center;flex-wrap:wrap;cursor:pointer;padding:8px 0}
+.edit summary b:first-of-type {margin-left:auto}
+.edit form {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px;align-items:end;padding-block:18px}
+.edit label {min-width:0;margin:0}
+.edit textarea {width:100%;font:inherit;border:1px solid var(--line);border-radius:8px;padding:10px}
+.edit input {max-width:100%}
+@media(max-width:1050px){.department .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:800px){.department{grid-template-columns:minmax(0,1fr)}.department aside{display:flex;flex-wrap:wrap;gap:6px}.department aside h3{width:100%}.department aside button{width:auto}.department .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

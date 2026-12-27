@@ -80,7 +80,7 @@ try {
       for (const [path, status, type] of responses) {
         assert.equal(status, 200, path);
         const mime = path === "/" ? /^text\/html/ : path.endsWith(".js") ? /javascript/ :
-          path.endsWith(".css") ? /^text\/css/ : path.endsWith(".webp") ? /^image\/webp/ : null;
+          path.endsWith(".css") ? /^text\/css/ : path.endsWith(".jpg") ? /^image\/jpeg/ : path.endsWith(".webp") ? /^image\/webp/ : null;
         assert(mime && mime.test(type), path + " " + type);
       }
     }

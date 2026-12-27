@@ -57,7 +57,7 @@ try {
   });
   await page.route("**/*", async route => {
     const r = route.request();
-    await route.fulfill(await request(new URL(r.url()).pathname, r.method(), await r.allHeaders(), r.postData()));
+    await route.fulfill(await request(new URL(r.url()).pathname + new URL(r.url()).search, r.method(), await r.allHeaders(), r.postData()));
   });
   await page.goto(url);
   await page.waitForSelector(".hero");
@@ -85,6 +85,22 @@ try {
     exact: true
   }).click();
   await page.waitForSelector("summary");
+  await click(".edit summary");
+  const editor = page.locator(".edit").first();
+  for (const [k,v] of Object.entries({name:"New pad",brand:"Sample",model:"TestPad",price:"29.90",stock:"10",spec:"USB",sub:"Controllers"}))
+    await editor.locator("[name="+k+"]").fill(v);
+  await editor.locator("[name=picture]").setInputFiles("public/logo.jpg");
+  await editor.locator(".primary").click();
+  await page.getByText(/New pad · TestPad/).first().waitFor();
+  await page.evaluate(()=>location.hash="cat/1");
+  await page.waitForSelector(".department");
+  await page.locator(".department aside button").filter({hasText:"Клавиатури"}).click();
+  assert.equal(await page.locator("article").count(),1);
+  await page.locator(".department aside button").filter({hasText:"Всички"}).click();
+  assert.equal(await page.locator("article").count(),4);
+
+  assert.match(await page.locator("article .low").first().innerText(),/10/);
+  await page.locator("article img[src^='/api']").evaluate(img=>img.decode());
   await fill("input[type=search]", "nova");
   await click(".suggest button");
   await click(".detail [aria-pressed=false]");
@@ -120,6 +136,7 @@ await page.waitForURL("**/p/1");
   await page.getByText("Admin", {
     exact: true
   }).click();
+  await click("[data-orders]");
   await click("details summary");
   await page.locator("[aria-label=Status]").selectOption("3");
   await page.getByText(/Delivered · 116/).waitFor();

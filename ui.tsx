@@ -128,13 +128,82 @@ export function Account({
         });
       }}><Address t={t} /><button className="primary">{t("Добави", "Add")}</button></form></details></div>;
 }
+import { photo, subgroup } from "./catalog";
+import { Stock } from "./stock";
+
+async function compress(file: File) {
+  if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 10000000) throw Error("JPG, PNG, WebP · max 10 MB");
+  const img = await createImageBitmap(file);
+  const canvas = document.createElement("canvas");
+  const scale = Math.min(1, 960 / Math.max(img.width,img.height));
+  canvas.width = Math.max(1,Math.round(img.width*scale));
+  canvas.height = Math.max(1,Math.round(img.height*scale));
+  canvas.getContext("2d")!.drawImage(img,0,0,canvas.width,canvas.height);
+  img.close();
+  for (const q of [.86,.7,.5,.3]) {
+    const data = canvas.toDataURL("image/webp",q);
+    if (data.startsWith("data:image/webp;") && data.length < 350000) return data.split(",")[1];
+  }
+  throw Error("Choose a smaller image");
+}
+
+function ProductEditor({p,ctx}:any) {
+  const {d,save,t,alert} = ctx;
+  const [busy,lock] = useState(false);
+  return <details className="edit">
+    <summary>{p ? <><img width="54" height="54" src={photo(p)} alt=""/>{p.name} · {p.model} <b>{money(p.price)}</b> × {p.stock} <Stock stock={p.stock} t={t}/></> : t("+ Нов продукт","+ Add product")}</summary>
+    <form onSubmit={async e=>{
+      e.preventDefault();
+      const form=e.currentTarget, f=new FormData(form);
+      const text=(key:string)=>String(f.get(key)||"").trim();
+      const file=f.get("picture") as File;
+      lock(true);
+      try {
+        const ok=await save("products",{
+          id:p?.id||0, name:text("name"), en:text("en")||text("name"),
+          brand:text("brand"), model:text("model"), variants:text("variants"),
+          spec:text("spec"), cat:+text("cat"), sub:text("sub"),
+          price:Math.round(+text("price")*100), old:Math.round(+text("old")*100),
+          stock:+text("stock"), previousStock:p?.stock,
+          picture:file.size ? await compress(file) : undefined
+        });
+        if(ok) {
+          form.reset();
+          form.closest("details")!.open=false;
+        }
+      } catch(err) {alert(String(err));} finally {lock(false);}
+    }}>
+    <label>{t("Цена","Price")} €<input name="price" type="number" step=".01" min=".01" required defaultValue={p && p.price/100}/></label>
+    <label>{t("Количество","Quantity")}<input name="stock" type="number" min="0" required defaultValue={p?.stock}/></label>
+    <label>{t("Стара цена","Old price")} €<input name="old" type="number" step=".01" min="0" defaultValue={p && p.old/100}/></label>
+    <label>{t("Име","Name")}<input name="name" required defaultValue={p?.name}/></label>
+    <label>English<input name="en" defaultValue={p?.en}/></label>
+    <label>{t("Марка","Brand")}<input name="brand" required defaultValue={p?.brand}/></label>
+    <label>{t("Модел","Model")}<input name="model" required defaultValue={p?.model}/></label>
+    <label>{t("Категория","Category")}<select name="cat" defaultValue={p?.cat}>{d.cs.map((c:any)=><option key={c.id} value={c.id}>{t(c.name,c.en)}</option>)}</select></label>
+    <label>{t("Подкатегория","Subcategory")}<input name="sub" required list="subs" defaultValue={p && subgroup(p)} placeholder="Клавиатури|Keyboards"/></label>
+    <label>{t("Варианти","Variants")}<input name="variants" required defaultValue={p?.variants||"Standard"}/></label>
+    <label>{t("Снимка","Photo")}<input type="file" name="picture" required={!p} accept="image/jpeg,image/png,image/webp"/></label>
+    <label>{t("Описание","Description")}<textarea name="spec" required maxLength={500} defaultValue={p?.spec}/></label>
+    <button className="primary" disabled={busy}>{t("Запази","Save")}</button></form>
+  </details>;
+}
+
 export function Admin({
+  orders,
   ctx
 }: any) {
   const {
     d,
     save
   } = ctx;
+  const {t, go, refresh} = ctx;
+  useEffect(() => {
+    if (!orders) return;
+    void refresh();
+    const timer = setInterval(() => { if (!document.hidden) void refresh(); }, 30000);
+    return () => clearInterval(timer);
+  }, [orders]);
   function edit(action: string, x: any, fresh = false) {
     return <details key={fresh ? "new" : x.id}><summary>{fresh ? "+ New" : x.model || x.name || x.title}</summary><form onSubmit={e => {
         e.preventDefault();
@@ -143,11 +212,20 @@ export function Admin({
         save(action, data);
       }}>{Object.keys(x).map(k => <label key={k}>{k}<input name={k} required readOnly={k === "id" && action !== "promo"} type={typeof x[k] === "number" ? "number" : "text"} defaultValue={fresh ? k === "id" ? 0 : "" : x[k]} /></label>)}<button className="primary">Save</button></form></details>;
   }
-  return <div className="panel"><h1>Admin · {d.orders.length} orders</h1><h2>Delivered · {money(d.orders.reduce((v: number, o: any) => v + (o.status === 3 ? o.total : 0), 0))}</h2>
+  return <div className="panel"><h1>Admin</h1>
+<div className="row tabs"><button aria-pressed={!orders} onClick={()=>go("admin")}>{t("Продукти","Products")} · {d.ps.length}</button>
+<button data-orders aria-pressed={orders} onClick={()=>go("admin/orders")}>{t("Поръчки","Orders")} · {d.orders.length}</button>
+<button onClick={()=>refresh()}>{t("Обнови","Refresh")}</button></div>
+{orders ? <><h2>Delivered · {money(d.orders.reduce((v: number, o: any) => v + (o.status === 3 ? o.total : 0), 0))}</h2>
 <Orders ctx={ctx} /><h2>Customers</h2>{d.users.map((u: any) => <p key={u.email}>{u.email} {u.email !== d.email && <button onClick={() => save("block", {
         email: u.email,
         blocked: 1 - u.blocked
       })}>{u.blocked ? "Enable" : "Block"}</button>}</p>)}
-<h2>Campaign · end in Unix ms</h2>{edit("promo", d.promo)}
-{[["categories", d.cs], ["products", d.ps]].map(([key, list]) => <section key={key}><h2>{key} · IDs from 1 · prices in cents</h2>{edit(key, list[0], true)}{list.map((x: any) => edit(key, x))}</section>)}</div>;
+</> : <>
+<datalist id="subs">{Array.from(new Set<string>(d.ps.map(subgroup))).map(g=><option key={g} value={g}/>)}</datalist>
+<ProductEditor ctx={ctx}/>
+{d.ps.map((p:any)=><ProductEditor key={JSON.stringify(p)} p={p} ctx={ctx}/>)}
+<h2>{t("Категории","Categories")}</h2>{edit("categories",d.cs[0],true)}{d.cs.map((c:any)=>edit("categories",c))}
+<h2>Campaign · end in Unix ms</h2>{edit("promo",d.promo)}
+</>}</div>;
 }
