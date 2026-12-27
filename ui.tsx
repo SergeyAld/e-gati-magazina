@@ -37,19 +37,36 @@ export function fields(form: HTMLFormElement) {
   return Object.fromEntries(new FormData(form));
 }
 export const api = async (action: string, data = {}) => {
-  const r = await fetch("/api", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      ...data,
-      action
-    })
-  });
-  const value = await r.json();
-  if (value.error) throw Error(value.error);
-  return value;
+  const failure = { error: 'Неуспешна заявка / Request failed' };
+  try {
+    const response = await fetch("/api", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...data, action }),
+      signal: AbortSignal.timeout(12000)
+    });
+    const text = (await response.text()).trim();
+    const type = response.headers.get("content-type") || "";
+    if (!/^application\/json\b/i.test(type) || !text.startsWith("{")) {
+      console.error("Expected a JSON object from /api", action, response.status, type, text.length);
+      return failure;
+    }
+    const value = JSON.parse(text);
+    if (!response.ok || value.error) {
+      console.error("Store API rejected request", action, response.status);
+      return typeof value.error === "string" && value.error ? { error: value.error } : failure;
+    }
+    if (action === "load" &&
+        (!["ps", "cs", "reviews", "best"].every(key => Array.isArray(value[key])) ||
+          !value.promo || !value.ps.some((p: { id: number }) => p.id === value.promo.id))) {
+      console.error("Invalid catalog returned by /api");
+      return failure;
+    }
+    return value;
+  } catch (error) {
+    console.error("Failed to fetch or decode /api", action, error);
+    return failure;
+  }
 };
 export function Address({
   t,

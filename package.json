@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
+    "preview": "vite preview",
     "test": "node test.mjs",
     "build": "tsc && vite build",
     "start": "node --env-file-if-exists=.env server.ts"

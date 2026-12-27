@@ -3,7 +3,16 @@ import { createRoot } from "react-dom/client";
 import { I, Timer, money, api, fields, Account, Admin } from "./ui";
 import Checkout from "./checkout";
 import "./style.css";
-const read = (key: string) => JSON.parse(localStorage.getItem(key) || "[]");
+import { stored, persist, read } from "./storage";
+import { categories, products } from "./seed";
+
+// Only HTML produced by the Node server advertises its API.
+const connected = !!document.querySelector('meta[name="shop-api"][content="/api"]');
+const catalog = {
+  staticOnly: true, ps: products, cs: categories, reviews: [],
+  best: products.map(p => p.id),
+  promo: { id: 1, title: "Звук без граници", en: "Sound without limits", end: 0 }
+};
 function route(){
   if(!location.hash)return location.pathname.slice(1)
   try{return decodeURIComponent(location.hash.slice(1))}catch{return ""}
@@ -11,7 +20,7 @@ function route(){
 function App() {
   const [d, data] = useState<any>(),
     [page, nav] = useState(route),
-    [en, lang] = useState(localStorage.lang === "en"),
+    [en, lang] = useState(stored("lang") === "en"),
     [menu, toggle] = useState(false),
     [q, query] = useState(""),
     [toast, alert] = useState(""),
@@ -29,16 +38,22 @@ function App() {
   }
   async function refresh() {
     try {
-      const v = await api("load");
+      const v = connected ? await api("load") : catalog;
+      if (v.error) {
+        data(catalog);
+        return;
+      }
       data(v);
       if (v.email) wish(v.profile.likes || []);else wish(read("likes"));
     } catch (e: any) {
-      alert(e.message);
+      console.error("Store initialization failed", e);
+      data(catalog);
     }
   }
   async function save(a: string, b: any) {
     try {
-      await api(a, b);
+      const result = await api(a, b);
+      if (result.error) return alert(result.error);
       await refresh();
       alert(t("Готово", "Done"));
     } catch (e: any) {
@@ -54,7 +69,7 @@ function App() {
   }, []);
   useEffect(() => {
     document.documentElement.lang = en ? "en" : "bg";
-    localStorage.lang = en ? "en" : "bg";
+    persist("lang", en ? "en" : "bg");
   }, [en]);
   useEffect(() => {
     if (toast) {
@@ -63,11 +78,11 @@ function App() {
     }
   }, [toast]);
   useEffect(() => {
-    if (!localStorage.noHistory && page.startsWith("p/") && d?.ps.some((p: any) => p.id === +page.slice(2))) {
+    if (!stored("noHistory") && page.startsWith("p/") && d?.ps.some((p: any) => p.id === +page.slice(2))) {
       let id = +page.slice(2);
       view(old => {
         let v = [id, ...old.filter(i => i !== id)].slice(0, 10);
-        localStorage.recent = JSON.stringify(v);
+        persist("recent", v);
         return v;
       });
     }
@@ -87,7 +102,7 @@ function App() {
     product = (id: number) => ps.find(p => p.id === id);
   function setCart(v: any[]) {
     items(v);
-    localStorage.cart = JSON.stringify(v);
+    persist("cart", v);
   }
   function add(p: any, variant = p.variants.split(",")[0]) {
     const index = cart.findIndex(x => x.id === p.id && x.variant === variant);
@@ -108,7 +123,7 @@ function App() {
       likes: next
     });else {
       wish(next);
-      localStorage.likes = JSON.stringify(next);
+      persist("likes", next);
     }
   }
   const ctx = {
@@ -180,6 +195,7 @@ function App() {
     }
   }}>
  <div className="notice"><div className="wrap row"><button onClick={() => go("delivery")}><I n="truck" />{t("Безплатна доставка от 75 €", "Free delivery from €75")}</button><span />{link("contact", info.contact[0])}<button onClick={() => lang(!en)}>{en ? "EN / BG" : "BG / EN"}</button></div></div>
+ {d.staticOnly && <div className="wrap">{t("Демо каталог · Поръчките и профилите са недостъпни.", "Demo catalog · Orders and accounts are unavailable.")}</div>}
  <header><div className="wrap row top">{logo}<form role="search" onSubmit={e => {
           e.preventDefault();
           go(q ? "search/" + q : "all");
@@ -213,21 +229,21 @@ function App() {
           heading,
           gallery,
           t
-        }} /> : kind === "p" && product(+key) ? <Detail key={key} ctx={ctx} p={product(+key)} gallery={gallery} /> : page === "account" ? <Account ctx={ctx} /> : page === "admin" && d.admin ? <Admin ctx={ctx} /> : page === "cart" ? <Checkout ctx={ctx} /> : <div className="panel"><h1>{info[page]?.[0] || 404}</h1>{info[page]?.[1]}{page === "cookies" && <p><button className="primary" onClick={() => {
-              localStorage.removeItem("recent");
+        }} /> : kind === "p" && product(+key) ? <Detail key={key} ctx={ctx} p={product(+key)} gallery={gallery} /> : page === "account" ? d.staticOnly ? <p>{t("Профилите изискват връзка със сървъра.", "Accounts require the store server.")}</p> : <Account ctx={ctx} /> : page === "admin" && d.admin ? <Admin ctx={ctx} /> : page === "cart" ? <Checkout ctx={ctx} /> : <div className="panel"><h1>{info[page]?.[0] || 404}</h1>{info[page]?.[1]}{page === "cookies" && <p><button className="primary" onClick={() => {
+              persist("recent", null);
               view([]);
-              localStorage.noHistory = "1";
+              persist("noHistory", "1");
               alert("OK");
             }}>{t("Изключи и изчисти историята", "Disable and clear history")}</button><button onClick={() => {
-              localStorage.removeItem("noHistory");
+              persist("noHistory", null);
               alert("OK");
             }}>{t("Включи историята", "Enable history")}</button></p>}</div>}</>}
  </main>
  <aside className="wrap brands">{["delivery", "returns", "contact"].map(k => link(k, info[k][0]))}</aside>
- <footer><div className="wrap"><div className="row">{logo}<b>{t("Новини и оферти · демо", "Offers · demo")}</b><form className="row" onSubmit={e => {
+ <footer><div className="wrap"><div className="row">{logo}{!d.staticOnly && <><b>{t("Новини и оферти · демо", "Offers · demo")}</b><form className="row" onSubmit={e => {
             e.preventDefault();
             save((e.nativeEvent as SubmitEvent).submitter!.id, fields(e.currentTarget));
-          }}><input required type="email" placeholder="Email" name="email" /><button className="lime" id="subscribe">{t("Абонирай ме", "Subscribe")}</button><button id="unsubscribe">{t("Отписване", "Unsubscribe")}</button></form></div><div className="foot">{Object.keys(info).map(k => link(k, info[k][0]))}{link("account", t("Моите поръчки", "Orders"))}{link("all")}</div><small>© 2026 E-GATI MAGAZINA · {t("Демо магазин с примерни продукти", "Demo store with sample products")}</small></div></footer>
+          }}><input required type="email" placeholder="Email" name="email" /><button className="lime" id="subscribe">{t("Абонирай ме", "Subscribe")}</button><button id="unsubscribe">{t("Отписване", "Unsubscribe")}</button></form></>}</div><div className="foot">{Object.keys(info).map(k => link(k, info[k][0]))}{link("account", t("Моите поръчки", "Orders"))}{link("all")}</div><small>© 2026 E-GATI MAGAZINA · {t("Демо магазин с примерни продукти", "Demo store with sample products")}</small></div></footer>
  {toast && <div role="status">{toast}</div>}</div>;
 }
 function Card({
@@ -295,4 +311,14 @@ function Detail({
     }}><select name="stars">{[5, 4, 3, 2, 1].map(v => <option key={v}>{v}</option>)}</select><input name="body" placeholder={t("Твоето мнение", "Your review")} required /><button>{t("Публикувай", "Publish")}</button></form> : <a href="#account">{t("Влез, за да оцениш", "Sign in to review")}</a>}
 <h2>{t("Още предложения", "Related products")}</h2>{gallery(d.ps.filter((x: any) => x.id !== p.id).sort((a: any, b: any) => +(b.cat === p.cat) - +(a.cat === p.cat)).slice(0, 5))}</>;
 }
-createRoot(document.getElementById("root")!).render(<App />);
+class StoreBoundary extends React.Component<React.PropsWithChildren> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: Error) { console.error("Store render failed", error); }
+  render() {
+    return this.state.failed
+      ? <main className="wrap"><h1>E-GATI MAGAZINA</h1><p role="alert">Страницата не се зареди. / Page unavailable.</p><a href="/">Начало / Home</a></main>
+      : this.props.children;
+  }
+}
+createRoot(document.getElementById("root")!).render(<StoreBoundary><App /></StoreBoundary>);

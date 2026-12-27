@@ -24,13 +24,15 @@ export default function Checkout({
   useEffect(() => {
     let alive = true;
     set(null);
-    if (cart.length) api("quote", {
+    if (!d.staticOnly && cart.length) api("quote", {
       items: cart,
       office,
       code
-    }).then(v => alive && set(v)).catch(e => {
-      if (alive) {
-        alert(e.message);
+    }).then(v => {
+      if (!alive) return;
+      if (!v.error) set(v);
+      else {
+        alert(v.error);
         apply("");
         next(0);
       }
@@ -38,7 +40,7 @@ export default function Checkout({
     return () => {
       alive = false;
     };
-  }, [cart, office, code]);
+  }, [cart, office, code, d.staticOnly]);
   if (id) return <div className="panel"><h1>{t("Приета демо поръчка", "Demo order received")} #{id}</h1>{t("Няма да има доставка или плащане.", "No shipment or payment will occur.")}<p><button onClick={() => go("")}>{t("Към магазина", "Shop")}</button></p></div>;
   return <div className="panel"><h1>{step + 1} / 3 · {t(["Количка", "Доставка", "Преглед"], ["Cart", "Delivery", "Review"])[step]}</h1>
 {!cart.length ? <button onClick={() => go("all")}>{t("Празна количка · Виж продукти", "Empty cart · Browse")}</button> : <>
@@ -50,8 +52,10 @@ export default function Checkout({
             q
           } : v).filter((v: any) => v.q));
         }
+        if (!p) return <button key={i} onClick={() => change(0)}>{t("Премахни липсващ продукт", "Remove unavailable product")}</button>;
         return <div className="line" key={i}><img src={"/" + p.image + ".webp"} alt="" /><span>{p.brand} {p.model} · {x.variant}</span>{!step && <button onClick={() => change(x.q - 1)}>−</button>}{x.q}{!step && <><button disabled={x.q >= p.stock} onClick={() => change(x.q + 1)}>+</button><button aria-label="Remove" onClick={() => change(0)}>×</button></>}<b>{money(p.price * x.q)}</b></div>;
       })}
+{d.staticOnly ? <p>{t("Само преглед на количката", "Cart preview only")}</p> : <>
 {!step && <form className="row" onSubmit={e => {
         e.preventDefault();
         apply(String(fields(e.currentTarget).code).trim());
@@ -82,6 +86,7 @@ export default function Checkout({
             total: quote.total,
             accept: true
           });
+          if (result.error) { next(0); return alert(result.error); }
           done(result.id);
           setCart([]);
           refresh();
@@ -94,5 +99,5 @@ export default function Checkout({
       }}>
 <p>{Object.values(info).join(" · ")} · {office ? t("Офис", "Office") : t("Адрес", "Address")} · COD</p><label><input required type="checkbox" />{t("Разбирам, че поръчката е тестова", "I understand this is a demo")}</label>
 <button disabled={busy || !quote} className="primary">{t("Потвърди", "Confirm")}</button></form>}
-{step > 0 && <button onClick={() => next(step - 1)}>← {t("Назад", "Back")}</button>}</>}</div>;
+{step > 0 && <button onClick={() => next(step - 1)}>← {t("Назад", "Back")}</button>}</>}</>}</div>;
 }
